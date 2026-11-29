@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080d16"/>
   <meta name="description" content="Voxel Secret Santa — a thoughtful Christmas office mystery."/>
   <title>Voxel Secret Santa</title>
-  <link rel="stylesheet" href="./assets/styles.css?v=multi-team-v1"/>
+  <link rel="stylesheet" href="./assets/styles.css?v=v2-mobile-clean"/>
 </head>
 <body>
   <div class="snow" id="snow" aria-hidden="true"></div>
@@ -481,8 +481,6 @@
         <span class="mobile-stand-text">Stand Up</span>
       </button>
 
-
-
       <div id="office-toast" class="office-toast hidden" role="status" aria-live="polite"></div>
     </div>
 
@@ -593,6 +591,23 @@
             <div class="menu-card-text">
               <strong>How to Play &amp; Move</strong>
               <span>Movement controls, shortcuts &amp; camera navigation</span>
+            </div>
+          </button>
+
+          <button type="button" class="more-menu-card highlight-quest" id="menu-item-tour">
+            <span class="menu-card-icon">🧭</span>
+            <div class="menu-card-text">
+              <strong>Interactive Tour</strong>
+              <span>Guided walkthrough of features, tabs &amp; tools</span>
+            </div>
+            <span class="menu-pill-badge" style="background:rgba(214,158,46,0.25);color:#ecc94b;border:1px solid rgba(214,158,46,0.4);">Tour</span>
+          </button>
+
+          <button type="button" class="more-menu-card" id="menu-item-music">
+            <span class="menu-card-icon">🎵</span>
+            <div class="menu-card-text">
+              <strong>Background Music</strong>
+              <span id="menu-music-status">Play or mute festive Jingle Bells</span>
             </div>
           </button>
         </div>
@@ -767,64 +782,127 @@
           </div>
         </div>
         <p id="my-assignment-status" class="personal-assignment-status" role="status" aria-live="polite">Your Secret Santa allocation will appear here after the organizer draws it.</p>
-        <div class="personal-layout personal-main-cards">
-          <section class="personal-card personal-wishlist">
-            <span class="personal-card-kicker">01 · FOR MY SECRET SANTA</span>
-            <h4>My wishlist</h4>
-            <p class="muted small">Enter your wishlist. Your Secret Santa can see your wishlist.</p>
-            <div id="wishlist-items" class="personal-list"></div>
-            <form id="wishlist-form" class="form-row">
-              <label class="grow"><input id="wishlist-input" placeholder="Add to your wishlist" maxlength="240" required aria-label="Add a gift wish"/></label>
-              <button class="primary" type="submit" aria-label="Add wishlist item">＋</button>
-            </form>
-          </section>
-          <section class="personal-card personal-child-card" id="child-card">
-            <div class="secret-child-reveal-row">
-              <span class="personal-card-kicker">02 · YOUR SECRET CHILD</span>
-              <button id="child-toggle" type="button" class="small-outline" aria-label="Privately reveal or hide Secret Child">◉ Reveal</button>
+        <!-- 2-Segment Switcher: For Me vs My Duty -->
+        <div class="santa-hub-subnav" role="tablist" aria-label="Santa Hub Views">
+          <button type="button" class="santa-subnav-btn active" id="subnav-btn-me" role="tab" aria-selected="true" aria-controls="santa-view-me" data-view="me">
+            <span class="subnav-btn-icon">🎁</span>
+            <div class="subnav-btn-labels">
+              <span class="subnav-btn-title">For Me</span>
+              <span class="subnav-btn-caption">Wishlist &amp; Clues</span>
             </div>
-            <p id="child-name" class="child-name hidden" aria-live="polite"></p>
-            <p class="muted small">This name is visible only to you when you choose Reveal. Your own Santa remains anonymous.</p>
-            <p id="personal-budget" class="personal-budget"></p>
-            <h5>Their wishlist</h5>
-            <div id="child-wishlist" class="personal-list"></div>
-            <label class="personal-field">A heartfelt message for the Christmas finale
-              <textarea id="santa-message" maxlength="5000" rows="3" placeholder="Write a thoughtful note about your Secret Child…"></textarea>
-            </label>
-            <div class="personal-action-row">
-              <button type="button" id="save-message" class="small-outline">Save message</button>
-              <label class="gift-check"><input id="gift-purchased" type="checkbox"/> Gift purchased</label>
+          </button>
+          <button type="button" class="santa-subnav-btn" id="subnav-btn-duty" role="tab" aria-selected="false" aria-controls="santa-view-duty" data-view="duty">
+            <span class="subnav-btn-icon">🎯</span>
+            <div class="subnav-btn-labels">
+              <span class="subnav-btn-title">My Duty</span>
+              <span class="subnav-btn-caption">Secret Child &amp; Tasks</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- VIEW 1: FOR ME (Wishlist, Tasks From Santa, Clues) -->
+        <div id="santa-view-me" class="santa-hub-view active" role="tabpanel" aria-labelledby="subnav-btn-me">
+          <!-- 01: MY WISHLIST -->
+          <section class="personal-card personal-wishlist" id="card-wishlist">
+            <div class="personal-card-header">
+              <div>
+                <span class="personal-card-kicker">01 · MY WISHLIST</span>
+                <h4 style="margin:2px 0 0;">Gifts I Wish For</h4>
+              </div>
+            </div>
+            <div class="personal-card-body">
+              <div id="wishlist-items" class="personal-list"></div>
+              <form id="wishlist-form" class="form-row">
+                <label class="grow"><input id="wishlist-input" placeholder="Add a thoughtful gift wish…" maxlength="240" required aria-label="Add a gift wish"/></label>
+                <button class="primary" type="submit" aria-label="Add wishlist item">＋ Add</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- 02: TASKS FOR ME FROM MY SANTA -->
+          <section id="received-tasks-card" class="personal-card santa-tasks-card">
+            <div class="personal-card-header">
+              <div>
+                <span class="personal-card-kicker">02 · TASKS FOR ME</span>
+                <h4 style="margin:2px 0 0;">Tasks From My Secret Santa</h4>
+              </div>
+              <button type="button" id="btn-reset-demo-tasks" class="btn-demo-reset hidden" title="Reset demo tasks">🔄 Reset</button>
+            </div>
+            <div class="personal-card-body">
+              <p class="muted small" style="margin-bottom:8px;">Complete these tasks to unlock clues about who your Secret Santa is!</p>
+              <div id="received-tasks-overdue-banner" class="task-overdue-banner hidden"></div>
+              <div id="received-tasks" class="personal-list santa-task-list"></div>
+            </div>
+          </section>
+
+          <!-- 03: CLUES ABOUT MY SANTA -->
+          <section id="clues-card" class="personal-card santa-clues-card">
+            <div class="personal-card-header">
+              <div>
+                <span class="personal-card-kicker">03 · MYSTERY CLUES</span>
+                <h4 style="margin:2px 0 0;">Who is My Secret Santa?</h4>
+              </div>
+              <span id="santa-clue-badge" class="santa-clue-badge">0 / 3 Unlocked</span>
+            </div>
+            <div class="personal-card-body">
+              <div id="santa-hub-clues-list" class="personal-list santa-hub-clues-list"></div>
+              <div class="santa-clue-actions" id="santa-clue-actions-wrap">
+                <span id="hub-clue-timer-text" class="muted small">Complete your assigned tasks above to reveal clues</span>
+              </div>
             </div>
           </section>
         </div>
-        <section id="optional-tasks" class="personal-card personal-optional-tasks santa-tasks-card">
-          <span class="personal-card-kicker">03 · SECRET SANTA TASKS</span>
-          <div class="santa-task-columns">
-            <section class="santa-task-group">
-              <div class="santa-group-header-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <h4 style="margin:0;">Tasks for me from my Secret Santa</h4>
-                <button type="button" id="btn-reset-demo-tasks" class="btn-demo-reset hidden" title="Reset all demo tasks so you can test them again">🔄 Reset Demo Tasks</button>
+
+        <!-- VIEW 2: MY DUTY (Secret Child & Tasks for Child) -->
+        <div id="santa-view-duty" class="santa-hub-view" role="tabpanel" aria-labelledby="subnav-btn-duty">
+          <!-- SECRET CHILD -->
+          <section class="personal-card personal-child-card" id="child-card">
+            <div class="personal-card-header">
+              <div>
+                <span class="personal-card-kicker">01 · MY SECRET RECIPIENT</span>
+                <h4 style="margin:2px 0 0;">Secret Child Assignment</h4>
               </div>
-              <p class="muted small" style="margin-bottom:8px;">Complete your Santa's tasks before their due date to unlock clues about who your Santa is!</p>
-              <div id="received-tasks-overdue-banner" class="task-overdue-banner hidden"></div>
-              <div id="received-tasks" class="personal-list santa-task-list"></div>
-            </section>
-            <section class="santa-task-group">
-              <h4>Tasks for my Secret Child (3 Tasks for 3 Clues)</h4>
-              <p class="muted small" style="margin-bottom:8px;">Assign up to 3 fun holiday tasks with due dates. Each task your child completes unlocks one of your clues!</p>
+              <button id="child-toggle" type="button" class="small-outline" aria-label="Privately reveal or hide Secret Child">◉ Reveal</button>
+            </div>
+            <div class="personal-card-body">
+              <p id="child-name" class="child-name hidden" aria-live="polite"></p>
+              <p class="muted small">Only you can see this name. Keep it secret until the grand finale!</p>
+              <p id="personal-budget" class="personal-budget"></p>
+              <h5>Their Wishlist</h5>
+              <div id="child-wishlist" class="personal-list"></div>
+              <label class="personal-field">Heartfelt Christmas note for your child
+                <textarea id="santa-message" maxlength="5000" rows="2" placeholder="Write a thoughtful note about your Secret Child…"></textarea>
+              </label>
+              <div class="personal-action-row">
+                <button type="button" id="save-message" class="small-outline">Save message</button>
+                <label class="gift-check"><input id="gift-purchased" type="checkbox"/> Gift purchased</label>
+              </div>
+            </div>
+          </section>
+
+          <!-- TASKS FOR MY SECRET CHILD -->
+          <section id="optional-tasks" class="personal-card santa-tasks-card">
+            <div class="personal-card-header">
+              <div>
+                <span class="personal-card-kicker">02 · TASKS TO ASSIGN</span>
+                <h4 style="margin:2px 0 0;">Tasks For My Secret Child</h4>
+              </div>
+            </div>
+            <div class="personal-card-body">
+              <p class="muted small" style="margin-bottom:8px;">Assign up to 3 tasks. When your child completes them, they unlock clues!</p>
               <div id="assigned-tasks" class="personal-list santa-task-list"></div>
               <form id="task-form" class="task-entry-form">
                 <label class="task-field task-preset-field" for="task-preset">
-                  <span>Challenge Preset (Optional)</span>
+                  <span>Quick Preset (Optional)</span>
                   <select id="task-preset" class="task-preset-select">
                     <option value="">-- Choose Challenge or Custom --</option>
-                    <option value="🎁 Chimney Gift Drop: Catch 20 falling gifts in the Retro Arcade!">🎮 Chimney Gift Drop (Arcade Auto-Verified)</option>
-                    <option value="🃏 Memory Match: Match all 8 holiday office props in the Arcade!">🃏 Holiday Desk Memory (Arcade Auto-Verified)</option>
-                    <option value="🏎️ Voxel Racers: Complete 1 fast lap in the Arcade Grand Prix!">🏎️ Voxel Racers Grand Prix (Arcade Auto-Verified)</option>
-                    <option value="🏍️ Voxel Bikes: Complete 1 lap on the Voxel Bike Track!">🏍️ Voxel Bikes Nitro (Arcade Auto-Verified - 1 Lap)</option>
-                    <option value="📸 Desk Photo: Share a photo of your decorated holiday workspace!">📸 Desk Photo Proof (Attach Photo Evidence)</option>
-                    <option value="☕ Holiday Beverage: Share a coffee or hot cocoa break with a teammate!">☕ Coffee Break (Attach Photo or Note)</option>
-                    <option value="🎄 Office Tree Visit: Walk to the giant Christmas tree and leave a festive note!">🎄 Visit Christmas Tree (In-game or Real)</option>
+                    <option value="🎁 Chimney Gift Drop: Catch 20 falling gifts in the Retro Arcade!">🎮 Chimney Gift Drop (Arcade)</option>
+                    <option value="🃏 Memory Match: Match all 8 holiday office props in the Arcade!">🃏 Holiday Desk Memory (Arcade)</option>
+                    <option value="🏎️ Voxel Racers: Complete 1 fast lap in the Arcade Grand Prix!">🏎️ Voxel Racers Grand Prix (Arcade)</option>
+                    <option value="🏍️ Voxel Bikes: Complete 1 lap on the Voxel Bike Track!">🏍️ Voxel Bikes Nitro (Arcade)</option>
+                    <option value="📸 Desk Photo: Share a photo of your decorated holiday workspace!">📸 Desk Photo Proof</option>
+                    <option value="☕ Holiday Beverage: Share a coffee or hot cocoa break with a teammate!">☕ Coffee Break</option>
+                    <option value="🎄 Office Tree Visit: Walk to the giant Christmas tree and leave a festive note!">🎄 Visit Christmas Tree</option>
                   </select>
                 </label>
                 <label class="task-field task-date-field" for="task-date">
@@ -832,29 +910,15 @@
                   <input id="task-date" type="date" required/>
                 </label>
                 <label class="task-field task-description-field" for="task-text">
-                  <span>Task Challenge</span>
+                  <span>Task Description</span>
                   <textarea id="task-text" rows="2" maxlength="1000" placeholder="Add a holiday task for your Secret Child…" required></textarea>
                 </label>
-                <button type="submit" class="primary task-submit">✓ Save task</button>
+                <button type="submit" class="primary task-submit">✓ Save Task</button>
               </form>
-            </section>
-          </div>
-        </section>
-
-        <!-- 04: SANTA CLUES & HINTS -->
-        <section id="clues-card" class="personal-card santa-clues-card">
-          <div class="secret-child-reveal-row">
-            <span class="personal-card-kicker">04 · CLUES ABOUT YOUR SECRET SANTA</span>
-            <span id="santa-clue-badge" class="santa-clue-badge">0 / 3 Unlocked</span>
-          </div>
-          <h4>Office Mystery Hints</h4>
-          <p class="muted small" id="santa-hub-clues-explainer">Each task you complete from your Secret Santa unlocks 1 mystery clue! Complete all 3 tasks to unlock all 3 clues and reveal your Santa at the Christmas Tree!</p>
-          <div id="santa-hub-clues-list" class="personal-list santa-hub-clues-list"></div>
-          <div class="santa-clue-actions" id="santa-clue-actions-wrap">
-            <span id="hub-clue-timer-text" class="muted small">Complete your assigned tasks to reveal clues</span>
-          </div>
-        </section>
-        </section>
+            </div>
+          </section>
+        </div>
+      </section>
 
         <!-- TAB 3: ARCADE & OFFICE -->
         <section id="player-arcade" class="arcade-activities-section hidden" role="tabpanel" aria-labelledby="player-tab-arcade">
@@ -1683,6 +1747,6 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
   </script>
-  <script type="module" src="./assets/app.js?v=multi-team-v1"></script>
+  <script type="module" src="./assets/app.js?v=v2-mobile-clean"></script>
 </body>
 </html>

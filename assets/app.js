@@ -34,12 +34,30 @@ let ceremonyRuntime=null,ceremonyPeople=[],ceremonyIndex=0,ceremonyData=null,
 const christmasMusic=createChristmasMusic();
 function syncChristmasMusic(){
   const button=$("player-music");
-  if(!button)return;
   const muted=christmasMusic.muted;
-  button.textContent=muted?"🔇":"🔊";
-  button.title=muted?"Play Jingle Bells":"Mute Jingle Bells";
-  button.setAttribute("aria-label",button.title);
-  button.setAttribute("aria-pressed",String(muted));
+  if(button){
+    button.textContent=muted?"🔇":"🔊";
+    button.title=muted?"Play Jingle Bells":"Mute Jingle Bells";
+    button.setAttribute("aria-label",button.title);
+    button.setAttribute("aria-pressed",String(muted));
+  }
+  const label=$("menu-music-label");
+  const badge=$("menu-music-badge");
+  if(label)label.textContent=muted?"Holiday Tunes (Muted)":"Holiday Tunes (Playing)";
+  if(badge)badge.textContent=muted?"Muted":"Playing";
+}
+
+function updateBottomNav(_activeTab="office"){}
+
+function openMoreMenuDialog(){
+  const dlg=$("more-menu-dialog");
+  if(!dlg)return;
+  syncChristmasMusic();
+  if(typeof dlg.showModal==="function"){
+    dlg.showModal();
+  }else{
+    dlg.setAttribute("open","");
+  }
 }
 $("player-music").addEventListener("click",()=>{
   christmasMusic.unlock();
@@ -2350,6 +2368,7 @@ function setupChildQuestAndArcade(){
 
   function openArcade(gameId="chimney-drop"){
     quest.activeGame=gameId;
+    updateBottomNav("arcade");
     document.querySelectorAll(".arcade-tab-btn").forEach(btn=>{
       btn.classList.toggle("active",btn.getAttribute("data-game")===gameId);
     });
@@ -2396,6 +2415,7 @@ function setupChildQuestAndArcade(){
       }
     }catch(_e){}
     arcadeModal?.classList.remove("hidden");
+    updateBottomNav("office");
   }
   closeArcadeModal=stopAndCloseArcade;
 
@@ -2412,6 +2432,7 @@ function setupChildQuestAndArcade(){
     if(arcadeIframe && arcadeIframe.src && !arcadeIframe.src.endsWith("about:blank")){
       arcadeIframe.src="about:blank";
     }
+    updateBottomNav("office");
   });
 
   arcadeModal?.addEventListener("click",(e)=>{
@@ -2748,9 +2769,21 @@ function setupChildQuestAndArcade(){
 
   // Top Bar "⏸ Menu" button
   $("player-pause")?.addEventListener("click",()=>{
-    openPlayerMenu("personal");
+    if(window.innerWidth<=768){
+      openMoreMenuDialog();
+    }else{
+      openPlayerMenu("personal");
+    }
   });
-  $("more-menu-close-btn")?.addEventListener("click",()=>$("more-menu-dialog")?.close());
+  $("more-menu-close-btn")?.addEventListener("click",()=>{
+    $("more-menu-dialog")?.close();
+    updateBottomNav("office");
+  });
+  $("more-menu-dialog")?.addEventListener("close",()=>{
+    if($("player-menu")?.classList.contains("hidden") && !$("arcade-modal")?.open){
+      updateBottomNav("office");
+    }
+  });
 
   $("menu-item-quest")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
@@ -2758,11 +2791,7 @@ function setupChildQuestAndArcade(){
   });
   $("menu-item-santahub")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
-    const menu=$("player-menu");
-    menu.classList.remove("hidden");
-    $("notebook-scroll").scrollTop=0;
-    officeRuntime?.setPaused(true);
-    showPlayerTab("personal");
+    openPlayerMenu("personal");
   });
   $("menu-item-tree")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
@@ -2779,15 +2808,15 @@ function setupChildQuestAndArcade(){
   });
   $("menu-item-arcade")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
-    officeRuntime?.goToArcade?.();
+    if(typeof launchArcadeModal==="function"){
+      launchArcadeModal("chimney-drop");
+    }else{
+      officeRuntime?.goToArcade?.();
+    }
   });
   $("menu-item-avatar")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
-    const menu=$("player-menu");
-    menu.classList.remove("hidden");
-    $("notebook-scroll").scrollTop=0;
-    officeRuntime?.setPaused(true);
-    showPlayerTab("character");
+    openPlayerMenu("character");
   });
   $("menu-item-party")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
@@ -2804,6 +2833,33 @@ function setupChildQuestAndArcade(){
   $("menu-item-help")?.addEventListener("click",()=>{
     $("more-menu-dialog")?.close();
     $("help-dialog")?.showModal();
+  });
+  $("menu-item-tour")?.addEventListener("click",()=>{
+    $("more-menu-dialog")?.close();
+    clearTourCoachmark();
+    startTour(0);
+  });
+  $("menu-item-music")?.addEventListener("click",()=>{
+    const musicBtn=$("player-music");
+    if(musicBtn)musicBtn.click();
+  });
+
+  // Santa Hub 2-Segment Switcher (For Me vs My Duty)
+  document.querySelectorAll(".santa-subnav-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const targetView=btn.getAttribute("data-view");
+      document.querySelectorAll(".santa-subnav-btn").forEach(b=>{
+        const isSelected=b===btn;
+        b.classList.toggle("active",isSelected);
+        b.setAttribute("aria-selected",isSelected?"true":"false");
+      });
+      const viewMe=$("santa-view-me");
+      const viewDuty=$("santa-view-duty");
+      if(viewMe&&viewDuty){
+        viewMe.classList.toggle("active",targetView==="me");
+        viewDuty.classList.toggle("active",targetView==="duty");
+      }
+    });
   });
 
   window.addEventListener("arcade:open",()=>{
@@ -2962,6 +3018,7 @@ function closePlayerMenu(){
   officeRuntime?.setPaused(false);
   if(avatarStudio){avatarStudio.dispose();avatarStudio=null;}
   if(typeof closeArcadeModal==="function")closeArcadeModal();
+  updateBottomNav("office");
 }
 
 function openPlayerMenu(tab="personal"){
@@ -2971,6 +3028,7 @@ function openPlayerMenu(tab="personal"){
   $("notebook-scroll").scrollTop=0;
   officeRuntime?.setPaused(true);
   showPlayerTab(tab);
+  updateBottomNav("santa");
 }
 
 function renderHubClues(){
