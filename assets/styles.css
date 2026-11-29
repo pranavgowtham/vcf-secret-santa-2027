@@ -3103,8 +3103,9 @@ body.office-playing #player-menu textarea{
   .hud-pill span{display:none}
   .hud-pill{padding:9px 11px;font-size:16px}
   .action-label, .action-hotkey{display:none}
-  .action-pill{padding:10px 12px;border-radius:50%}
-  .action-buttons-wrap{border-radius:30px;padding:5px}
+  .action-pill{padding:8px 10px;border-radius:50%;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+  .action-buttons-wrap{border-radius:30px;padding:4px 6px;gap:5px;align-items:center}
+  .action-collapse-btn{width:26px;height:26px;font-size:11px}
 }
 
 /* Photo Matcher in Character Studio */
@@ -3512,15 +3513,17 @@ body.office-playing #player-menu textarea{
   left:50%;
   transform:translateX(-50%);
   z-index:22;
-  background:linear-gradient(145deg, rgba(18,48,36,0.92), rgba(12,32,24,0.96));
+  background:linear-gradient(145deg, rgba(18,48,36,0.95), rgba(12,32,24,0.98));
   border:1.5px solid #dfc38f;
-  border-radius:14px;
-  padding:10px 16px;
-  box-shadow:0 12px 32px rgba(0,0,0,0.45);
-  backdrop-filter:blur(10px);
-  -webkit-backdrop-filter:blur(10px);
+  border-radius:16px;
+  padding:12px 16px;
+  box-shadow:0 14px 36px rgba(0,0,0,0.55);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
   min-width:280px;
-  max-width:min(90vw, 420px);
+  max-width:min(92vw, 440px);
+  width:calc(100vw - 32px);
+  box-sizing:border-box;
   pointer-events:auto;
   transition:transform 0.2s ease, opacity 0.2s ease;
   animation:deskCardSlideUp 0.25s ease-out;
@@ -3531,15 +3534,19 @@ body.office-playing #player-menu textarea{
 }
 .desk-card.desk-card-me{
   border-color:#f5d796;
-  background:linear-gradient(145deg, rgba(163,41,60,0.92), rgba(110,24,38,0.96));
-  box-shadow:0 12px 32px rgba(163,41,60,0.35);
+  background:linear-gradient(145deg, rgba(163,41,60,0.94), rgba(110,24,38,0.98));
+  box-shadow:0 14px 36px rgba(163,41,60,0.42);
 }
 .desk-card-badge{
   font-size:10px;
   font-weight:800;
-  letter-spacing:0.06em;
+  letter-spacing:0.07em;
   color:#dfc38f;
-  margin-bottom:4px;
+  margin-bottom:6px;
+  text-transform:uppercase;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
 }
 .desk-card.desk-card-me .desk-card-badge{
   color:#ffe8b2;
@@ -3550,8 +3557,8 @@ body.office-playing #player-menu textarea{
   gap:12px;
 }
 .desk-card-photo{
-  width:40px;
-  height:40px;
+  width:44px;
+  height:44px;
   border-radius:50%;
   object-fit:cover;
   border:2px solid #ecc888;
@@ -3559,26 +3566,44 @@ body.office-playing #player-menu textarea{
   box-shadow:0 2px 8px rgba(0,0,0,0.35);
 }
 .desk-card-icon{
-  font-size:26px;
+  font-size:28px;
   flex-shrink:0;
+  line-height:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  background:rgba(255,255,255,0.06);
+  border-radius:12px;
+  border:1px solid rgba(223,195,143,0.25);
 }
 .desk-card-content{
   flex:1;
   min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:2px;
 }
 .desk-card-content h4{
-  margin:0 0 2px 0;
-  font-size:14px;
+  margin:0;
+  font-size:14.5px;
+  font-weight:750;
   color:#fff;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
+  letter-spacing:0.01em;
 }
 .desk-card-content p{
   margin:0;
   font-size:11.5px;
   color:#c7ded1;
-  line-height:1.3;
+  line-height:1.35;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
 .desk-card.desk-card-me .desk-card-content p{
   color:#f2ece2;
@@ -3587,13 +3612,15 @@ body.office-playing #player-menu textarea{
   background:#dfc38f;
   color:#15372a;
   border:none;
-  border-radius:8px;
-  padding:6px 12px;
-  font-size:11.5px;
+  border-radius:10px;
+  padding:8px 14px;
+  font-size:12px;
   font-weight:750;
   cursor:pointer;
   flex-shrink:0;
   transition:background-color 0.15s, transform 0.15s;
+  white-space:nowrap;
+  box-shadow:0 3px 10px rgba(0,0,0,0.25);
 }
 .desk-card-btn:hover{
   background:#f2e0b8;
@@ -3626,6 +3653,8 @@ body.office-playing #player-menu textarea{
   background:linear-gradient(135deg, #246552 0%, #133f32 100%);
   border-color:#dfc38f;
 }
+
+
 
 /* Party Mode Pill */
 .hud-pill-party{
@@ -5169,11 +5198,14 @@ body.office-playing #player-menu textarea{
   border-radius:50%;
   cursor:pointer;
   font-size:12px;
-  display:flex;
+  display:inline-flex;
   align-items:center;
   justify-content:center;
   transition:all 0.15s ease;
   padding:0;
+  flex-shrink:0;
+  line-height:1;
+  box-sizing:border-box;
 }
 .action-collapse-btn:hover{
   background:rgba(255,255,255,0.25);
@@ -7126,5 +7158,74 @@ body.office-playing #player-menu textarea{
   .office-pause {
     padding: 5px 9px !important;
     font-size: 12px !important;
+  }
+
+  /* 6. Dynamic Responsive Desk Proximity Card on Mobile */
+  .desk-card {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 10px 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    border-radius: 14px !important;
+  }
+  .desk-card-main {
+    gap: 8px !important;
+  }
+  .desk-card-photo {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  .desk-card-icon {
+    width: 38px !important;
+    height: 38px !important;
+    font-size: 22px !important;
+    border-radius: 10px !important;
+  }
+  .desk-card-content h4 {
+    font-size: 13.5px !important;
+  }
+  .desk-card-content p {
+    font-size: 10.5px !important;
+  }
+  .desk-card-actions {
+    gap: 4px !important;
+  }
+  .desk-card-btn {
+    padding: 7px 11px !important;
+    font-size: 11px !important;
+    border-radius: 8px !important;
+  }
+  .desk-card-btn-customize {
+    padding: 7px 9px !important;
+    font-size: 11px !important;
+  }
+
+  /* 7. Action Emotes Dock Dynamic Screen Positioning on Mobile */
+  .office-action-dock {
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+  .office-action-dock.expanded .action-buttons-wrap {
+    max-width: calc(100vw - 120px) !important;
+    gap: 4px !important;
+    padding: 3px 5px !important;
+  }
+  .action-toggle-btn {
+    padding: 7px 11px !important;
+    font-size: 12px !important;
+    gap: 4px !important;
+  }
+  .action-toggle-icon {
+    font-size: 14px !important;
+  }
+  .action-toggle-label {
+    font-size: 11.5px !important;
+  }
+  .action-collapse-btn {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 11px !important;
+    margin-left: 2px !important;
   }
 }
