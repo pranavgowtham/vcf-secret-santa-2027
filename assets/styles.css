@@ -1442,24 +1442,27 @@ body.office-playing #player-menu textarea{
   align-items:center;flex-wrap:wrap;line-height:1.25;
 }
 #player-menu #player-personal .personal-child-card{
-  background:linear-gradient(145deg,#fffaf4,#fff0ec);
+  background:linear-gradient(135deg,#6f2531,#3b272c 76%,#244330);
+  border:1px solid #a66a69;
+  color:#fff;
 }
 #player-menu #player-personal .child-name{
-  color:#793b58;font-size:23px;font-weight:850;line-height:1.25;
+  color:#ffd580;font-size:23px;font-weight:850;line-height:1.25;
   margin:12px 0 10px;word-break:break-word;
 }
 #player-menu #player-personal .personal-budget{
-  color:#735263;font-size:12px;font-weight:700;margin:4px 0 15px;
+  color:#e0eedf;font-size:12px;font-weight:700;margin:4px 0 15px;
 }
-#player-menu #player-personal .personal-main-cards h5{
-  font-size:13px;color:#754558;margin:15px 0 9px;
+#player-menu #player-personal .personal-main-cards h5,
+#player-menu #player-personal .personal-child-card h5{
+  font-size:13px;color:#fce4a6;margin:15px 0 9px;
 }
 #player-menu #player-personal .personal-action-row{
   display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px;
 }
 #player-menu #player-personal .personal-action-row .gift-check{
   margin:0;min-height:37px;padding:6px 10px;
-  background:#fbe9eb;border-radius:9px;
+  background:#234a38;border:1px solid #6f997f;border-radius:9px;color:#fff;
 }
 #player-menu #player-personal .personal-optional-tasks{
   margin-top:20px;border:1px solid #edd2cb;border-radius:14px;
@@ -2454,6 +2457,7 @@ body.office-playing #player-menu textarea{
   color:#d5e8d9;
 }
 #player-menu #player-personal .personal-main-cards > section,
+#player-menu #player-personal .santa-hub-view > section,
 #player-menu #player-personal .santa-tasks-card{
   color:#fff;
   border:1px solid #6c987b;
@@ -2461,15 +2465,21 @@ body.office-playing #player-menu textarea{
   box-shadow:0 11px 24px #081d1766;
   border-radius:15px;
 }
+#player-menu #player-personal .personal-child-card,
 #player-menu #player-personal .personal-main-cards .personal-child-card{
-  background:linear-gradient(135deg,#6f2531,#3b272c 76%,#244330);
-  border-color:#a66a69;
+  background:linear-gradient(135deg,#6f2531,#3b272c 76%,#244330) !important;
+  border-color:#a66a69 !important;
+  color:#fff !important;
+}
+#player-menu #player-personal .personal-child-card h4,
+#player-menu #player-personal .personal-child-card h5{
+  color:#fff !important;
 }
 #player-menu #player-personal .personal-child-card .muted{
-  color:#eee1d8;
+  color:#eee1d8 !important;
 }
-#player-menu #player-personal .personal-card-kicker{
-  color:#f7e0a4;
+#player-menu #player-personal .personal-child-card .personal-card-kicker{
+  color:#f7e0a4 !important;
 }
 #player-menu #player-personal .personal-layout > section,
 #player-menu #player-personal .santa-task-columns > section{
