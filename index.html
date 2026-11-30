@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080d16"/>
   <meta name="description" content="Voxel Secret Santa — a thoughtful Christmas office mystery."/>
   <title>Voxel Secret Santa</title>
-  <link rel="stylesheet" href="./assets/styles.css?v=v7-live-event"/>
+  <link rel="stylesheet" href="./assets/styles.css?v=v9-custom-clues-child-spotlight"/>
 </head>
 <body>
   <div class="snow" id="snow" aria-hidden="true"></div>
@@ -862,20 +862,28 @@
                 <span class="personal-card-kicker">01 · MY SECRET RECIPIENT</span>
                 <h4 style="margin:2px 0 0;">Secret Child Assignment</h4>
               </div>
-              <button id="child-toggle" type="button" class="small-outline" aria-label="Privately reveal or hide Secret Child">◉ Reveal</button>
+              <button id="child-toggle" type="button" class="small-outline child-toggle-btn" aria-label="Privately reveal or hide Secret Child">👁️ Hide</button>
             </div>
             <div class="personal-card-body">
-              <p id="child-name" class="child-name hidden" aria-live="polite"></p>
-              <p class="muted small">Only you can see this name. Keep it secret until the grand finale!</p>
+              <!-- Prominent Secret Child Spotlight Banner -->
+              <div class="child-spotlight-card">
+                <div class="child-spotlight-header">
+                  <span class="child-spotlight-tag">🎁 YOUR SECRET CHILD</span>
+                  <span class="child-spotlight-badge">Confidential</span>
+                </div>
+                <div id="child-name" class="child-name-display" aria-live="polite"></div>
+                <p class="child-spotlight-note">🔒 Only you can see this name. Keep it secret until the grand finale!</p>
+              </div>
+
               <p id="personal-budget" class="personal-budget"></p>
-              <h5>Their Wishlist</h5>
+              <h5 class="child-section-title">🎁 Their Wishlist</h5>
               <div id="child-wishlist" class="personal-list"></div>
               <label class="personal-field">Heartfelt Christmas note for your child
                 <textarea id="santa-message" maxlength="5000" rows="2" placeholder="Write a thoughtful note about your Secret Child…"></textarea>
               </label>
               <div class="personal-action-row">
-                <button type="button" id="save-message" class="small-outline">Save message</button>
-                <label class="gift-check"><input id="gift-purchased" type="checkbox"/> Gift purchased</label>
+                <button type="button" id="save-message" class="primary">Save message</button>
+                <label class="gift-check"><input id="gift-purchased" type="checkbox"/> 🎁 Gift purchased</label>
               </div>
             </div>
           </section>
@@ -914,6 +922,49 @@
                   <textarea id="task-text" rows="2" maxlength="1000" placeholder="Add a holiday task for your Secret Child…" required></textarea>
                 </label>
                 <button type="submit" class="primary task-submit">✓ Save Task</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- 03 · CLUES FOR MY SECRET CHILD -->
+          <section id="custom-clues-section" class="personal-card santa-custom-clues-card">
+            <div class="personal-card-header">
+              <div>
+                <span class="personal-card-kicker">03 · CLUES FOR MY SECRET CHILD</span>
+                <h4 style="margin:2px 0 0;">Create Custom Mystery Clues</h4>
+              </div>
+              <span id="custom-clues-saved-badge" class="santa-clue-badge custom-clues-saved-badge hidden">✓ Saved</span>
+            </div>
+            <div class="personal-card-body">
+              <p class="muted small" style="margin-bottom:12px; line-height: 1.45;">
+                Give your Secret Child clues about yourself to help them guess who you are! As your child completes each assigned task, these clues will be revealed one by one. If left blank, default office clues will be used.
+              </p>
+              <form id="custom-clues-form" class="custom-clues-form">
+                <div class="custom-clue-row">
+                  <label for="custom-clue-1" class="custom-clue-label">
+                    <span class="clue-tag">CLUE 1</span>
+                    <span class="clue-sublabel">(Unlocked after Task 1)</span>
+                  </label>
+                  <input type="text" id="custom-clue-1" class="custom-clue-input" placeholder="e.g. Look around the window workstations / I love black coffee..." maxlength="180" />
+                </div>
+                <div class="custom-clue-row">
+                  <label for="custom-clue-2" class="custom-clue-label">
+                    <span class="clue-tag">CLUE 2</span>
+                    <span class="clue-sublabel">(Unlocked after Task 2)</span>
+                  </label>
+                  <input type="text" id="custom-clue-2" class="custom-clue-input" placeholder="e.g. A fun hobby, favorite food, or hint about desk decor..." maxlength="180" />
+                </div>
+                <div class="custom-clue-row">
+                  <label for="custom-clue-3" class="custom-clue-label">
+                    <span class="clue-tag">CLUE 3</span>
+                    <span class="clue-sublabel">(Unlocked after Task 3)</span>
+                  </label>
+                  <input type="text" id="custom-clue-3" class="custom-clue-input" placeholder="e.g. A more specific hint to help them guess who you are!..." maxlength="180" />
+                </div>
+                <div class="custom-clue-actions" style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+                  <button type="submit" id="save-custom-clues-btn" class="primary" style="padding:8px 18px; border-radius:10px; font-weight:700;">💾 Save Custom Clues</button>
+                  <span id="custom-clues-status" class="muted small" style="color:#68d391; font-weight:600;"></span>
+                </div>
               </form>
             </div>
           </section>
@@ -1747,6 +1798,6 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
   </script>
-  <script type="module" src="./assets/app.js?v=v7-live-event"></script>
+  <script type="module" src="./assets/app.js?v=v9-custom-clues-child-spotlight"></script>
 </body>
 </html>

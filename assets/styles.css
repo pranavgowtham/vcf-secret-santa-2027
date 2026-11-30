@@ -2458,17 +2458,21 @@ body.office-playing #player-menu textarea{
 }
 #player-menu #player-personal .personal-main-cards > section,
 #player-menu #player-personal .santa-hub-view > section,
+#player-menu #player-personal .personal-card,
 #player-menu #player-personal .santa-tasks-card{
   color:#fff;
   border:1px solid #6c987b;
   background:linear-gradient(140deg,#1d513a,#163c2e);
   box-shadow:0 11px 24px #081d1766;
   border-radius:15px;
+  padding:20px 22px;
+  box-sizing:border-box;
 }
 #player-menu #player-personal .personal-child-card,
 #player-menu #player-personal .personal-main-cards .personal-child-card{
-  background:linear-gradient(135deg,#6f2531,#3b272c 76%,#244330) !important;
-  border-color:#a66a69 !important;
+  background:linear-gradient(135deg,#541824,#2e181f 76%,#163825) !important;
+  border-color:#b86c75 !important;
+  box-shadow:0 12px 28px rgba(0,0,0,0.45) !important;
   color:#fff !important;
 }
 #player-menu #player-personal .personal-child-card h4,
@@ -6971,10 +6975,171 @@ body.office-playing #player-menu textarea{
 .personal-card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
+  align-items: flex-start;
+  margin-bottom: 14px;
   flex-wrap: wrap;
+  gap: 8px;
+}
+#player-menu #player-personal .personal-card-header h4 {
+  font-size: 19px;
+  font-weight: 700;
+  color: #fff !important;
+  margin: 0 !important;
+  line-height: 1.25;
+}
+#player-menu #player-personal .personal-card-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffd580 !important;
+  margin: 0 0 5px 0 !important;
+  line-height: 1.2;
+}
+
+/* Prominent Secret Child Spotlight Card */
+.child-spotlight-card {
+  background: linear-gradient(135deg, rgba(20, 60, 40, 0.95), rgba(12, 35, 25, 0.98));
+  border: 1.5px solid #589b71;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin: 6px 0 16px;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+}
+.child-spotlight-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.child-spotlight-tag {
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  color: #ffd580;
+  text-transform: uppercase;
+}
+.child-spotlight-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: rgba(220, 53, 69, 0.25);
+  border: 1px solid rgba(220, 53, 69, 0.45);
+  color: #ff99a8;
+  text-transform: uppercase;
+}
+.child-name-display {
+  font-size: clamp(22px, 3.8vw, 28px);
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  margin: 4px 0 2px;
+  word-break: break-word;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.child-name-display.child-name-masked {
+  color: #d1b88a;
+  font-style: italic;
+  font-weight: 700;
+  font-size: clamp(16px, 2.5vw, 19px);
+  letter-spacing: 0.05em;
+}
+.child-spotlight-note {
+  font-size: 12px;
+  color: #c0dec8;
+  margin: 0;
+  line-height: 1.35;
+}
+.child-toggle-btn {
+  padding: 5px 12px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  border-radius: 8px !important;
+  background: rgba(18, 55, 38, 0.8) !important;
+  border-color: #68a07c !important;
+  color: #e2f5e8 !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.child-toggle-btn:hover {
+  background: #256647 !important;
+  border-color: #8cd4a6 !important;
+  color: #fff !important;
+}
+.child-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fce4a6;
+  margin: 16px 0 8px;
+}
+
+/* Custom Clues Editor & Cards */
+.santa-custom-clues-card {
+  border-color: #5d8f76 !important;
+}
+.custom-clues-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.custom-clue-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.custom-clue-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #f7e0a4;
+  font-weight: 700;
+}
+.custom-clue-label .clue-tag {
+  background: rgba(236, 200, 136, 0.18);
+  border: 1px solid rgba(236, 200, 136, 0.35);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ffd580;
+}
+.custom-clue-label .clue-sublabel {
+  color: #bed6c7;
+  font-size: 11px;
+  font-weight: 500;
+}
+.custom-clue-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(8, 20, 15, 0.75);
+  border: 1px solid rgba(236, 200, 136, 0.35);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #fff;
+  font-size: 13px;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.custom-clue-input:focus {
+  outline: none;
+  border-color: #ffd166;
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.25);
+  background: rgba(10, 26, 19, 0.9);
+}
+.custom-clues-saved-badge {
+  background: rgba(56, 161, 105, 0.25) !important;
+  border-color: rgba(72, 187, 120, 0.5) !important;
+  color: #68d391 !important;
+  font-size: 11px !important;
 }
 
 /* Clean Form Controls & Alignment in Santa Hub */

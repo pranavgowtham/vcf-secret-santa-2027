@@ -21,7 +21,7 @@ const button=(label,handler,style="small-outline")=>{
   const b=node("button",style,label);
   b.type="button"; b.addEventListener("click",handler);return b;
 };
-let session=null, busy=false, events=[],event=null,participants=[],assignments=[],player=null,childVisible=false;
+let session=null, busy=false, events=[],event=null,participants=[],assignments=[],player=null,childVisible=true;
 let officeRuntime=null,officeLoading=null,officeKey=null,officeNoticeTimer=null;
 let clueDismissTimer=null;
 let avatarBaseline=null,avatarPreviewTimer=null;
@@ -451,7 +451,13 @@ async function handleLocalApi(action,values={}){
       deskDecor:localDeskDecor(p.office_seat_index??idx)
     }));
 
-    const clues=santa?localClues(santa.id,ev.participants||[]):[];
+    const defaultClues=santa?localClues(santa.id,ev.participants||[]):[];
+    const rawCustom=incoming?.custom_clues;
+    const hasCustom=Array.isArray(rawCustom)&&rawCustom.some(c=>Boolean(c&&String(c).trim()));
+    const clues=hasCustom?rawCustom.map((c,i)=>String(c||"").trim()||defaultClues[i]||"A mystery clue awaits!"):defaultClues;
+    while(clues.length<3){
+      clues.push(defaultClues[clues.length]||"A festive hint awaits!");
+    }
     const unlockedCount=incoming?.hints_unlocked_count||0;
 
     return {
@@ -474,12 +480,14 @@ async function handleLocalApi(action,values={}){
         wishlist:child.wishlist||[],
         gift_purchased:outgoing?.gift_purchased||false,
         message:outgoing?.santa_message||"",
+        custom_clues:outgoing?.custom_clues||[],
         tasks:ownTasks
       }:null,
       mystery:incoming?{
         unlocked:unlockedCount,
+        all_clues:clues,
         hints:clues.slice(0,unlockedCount),
-        can_unlock:unlockedCount<3&&clues.length===3,
+        can_unlock:unlockedCount<3&&clues.length>=3,
         next_at:null
       }:null,
       receivedTasks,
@@ -593,6 +601,22 @@ async function handleLocalApi(action,values={}){
       const asgn=(ev.assignments||[]).find(a=>a.santa_id===(pId||rest));
       if(asgn){
         asgn.santa_message=String(values.message||"");
+        saveLocalEvents(localEvents);
+      }
+    }
+    return {success:true};
+  }
+
+  if(action==="save_custom_clues"){
+    const token=session?.token||"";
+    const rest=token.replace(/^local-player-token-/,"");
+    let [evId,pId]=rest.split("___");
+    let ev=evId?localEvents.find(e=>e.id===evId):null;
+    if(!ev)ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
+    if(ev){
+      const asgn=(ev.assignments||[]).find(a=>a.santa_id===(pId||rest));
+      if(asgn){
+        asgn.custom_clues=Array.isArray(values.clues)?values.clues.map(s=>String(s||"").trim()):[];
         saveLocalEvents(localEvents);
       }
     }
@@ -1183,11 +1207,13 @@ function revealClue(){
     showClue("Santa clue","Clues will appear after the Santa draw.");
     return;
   }
-  const allHints=Array.isArray(mystery.hints)&&mystery.hints.length?mystery.hints:[
-    "Your Secret Santa loves retro gaming and hot chocolate!",
-    "Your Secret Santa sits on the bright window side of the office!",
-    "Your Secret Santa always keeps hot cocoa and peppermint treats nearby!"
-  ];
+  const allHints=Array.isArray(mystery.all_clues)&&mystery.all_clues.length>=3?
+    mystery.all_clues:
+    (Array.isArray(mystery.hints)&&mystery.hints.length?mystery.hints:[
+      "Your Secret Santa loves retro gaming and hot chocolate!",
+      "Your Secret Santa sits on the bright window side of the office!",
+      "Your Secret Santa always keeps hot cocoa and peppermint treats nearby!"
+    ]);
   if(count===0){
     showClue("Mystery Clues (Locked 🔒)","Complete Task #1 from your Secret Santa in your Santa Hub to unlock your first clue!",false);
     return;
@@ -3052,11 +3078,13 @@ function renderHubClues(){
   if(!list)return;
   list.replaceChildren();
   const mystery=player?.mystery;
-  const allHints=Array.isArray(mystery?.hints)&&mystery.hints.length?mystery.hints:[
-    "Your Secret Santa loves retro gaming and hot chocolate!",
-    "Your Secret Santa sits on the bright window side of the office!",
-    "Your Secret Santa always keeps hot cocoa and peppermint treats nearby!"
-  ];
+  const allHints=Array.isArray(mystery?.all_clues)&&mystery.all_clues.length>=3?
+    mystery.all_clues:
+    (Array.isArray(mystery?.hints)&&mystery.hints.length?mystery.hints:[
+      "Your Secret Santa loves retro gaming and hot chocolate!",
+      "Your Secret Santa sits on the bright window side of the office!",
+      "Your Secret Santa always keeps hot cocoa and peppermint treats nearby!"
+    ]);
   const completed=getCompletedTasksCount();
   const count=Math.min(3,completed);
 
@@ -3166,10 +3194,32 @@ function renderPersonalHub(){
   for(const t of player.receivedTasks)renderSantaTask(incoming,t,false);
   checkOverdueTasks(false);
   const label=$("child-name");
-  label.classList.toggle("hidden",!child||!childVisible);
-  label.textContent=child&&childVisible?privateChildLabel():"";
-  $("child-toggle").textContent=childVisible?"◉ Hide":"◉ Reveal";
-  $("child-toggle").disabled=!child;
+  if(label){
+    if(child){
+      if(childVisible){
+        label.classList.remove("child-name-masked");
+        label.textContent=privateChildLabel();
+      }else{
+        label.classList.add("child-name-masked");
+        label.textContent="•••••••••••• (Hidden for privacy)";
+      }
+    }else{
+      label.textContent="Awaiting assignment";
+    }
+  }
+  const childToggle=$("child-toggle");
+  if(childToggle){
+    childToggle.textContent=childVisible?"👁️ Hide":"👁️ Reveal";
+    childToggle.disabled=!child;
+  }
+  const customClues=child?.custom_clues||[];
+  if($("custom-clue-1"))$("custom-clue-1").value=customClues[0]||"";
+  if($("custom-clue-2"))$("custom-clue-2").value=customClues[1]||"";
+  if($("custom-clue-3"))$("custom-clue-3").value=customClues[2]||"";
+  const customForm=$("custom-clues-form");
+  if(customForm){
+    customForm.querySelectorAll("input,button").forEach(x=>x.disabled=!child);
+  }
   const childWishes=$("child-wishlist");childWishes.replaceChildren();
   const myTasks=$("assigned-tasks");myTasks.replaceChildren();
   $("santa-message").disabled=!child;
@@ -4205,13 +4255,42 @@ $("wishlist-form").addEventListener("submit",run(async e=>{
   await saveWishlist([...player.me.wishlist,{id:crypto.randomUUID(),text}]);
   $("wishlist-form").reset();
 }));
-$("child-toggle").addEventListener("click",()=>{
+$("child-toggle")?.addEventListener("click",()=>{
   if(!player?.myChild)return;
   childVisible=!childVisible;
-  $("child-name").classList.toggle("hidden",!childVisible);
-  $("child-name").textContent=childVisible?privateChildLabel():"";
-  $("child-toggle").textContent=childVisible?"◉ Hide":"◉ Reveal";
+  const label=$("child-name");
+  if(label){
+    if(childVisible){
+      label.classList.remove("child-name-masked");
+      label.textContent=privateChildLabel();
+    }else{
+      label.classList.add("child-name-masked");
+      label.textContent="•••••••••••• (Hidden for privacy)";
+    }
+  }
+  $("child-toggle").textContent=childVisible?"👁️ Hide":"👁️ Reveal";
 });
+
+$("custom-clues-form")?.addEventListener("submit",run(async e=>{
+  e.preventDefault();
+  if(!player?.myChild)throw Error("No assigned Secret Child.");
+  const c1=$("custom-clue-1")?.value.trim()||"";
+  const c2=$("custom-clue-2")?.value.trim()||"";
+  const c3=$("custom-clue-3")?.value.trim()||"";
+  await api("save_custom_clues",{clues:[c1,c2,c3]});
+  if(player.myChild)player.myChild.custom_clues=[c1,c2,c3];
+  const status=$("custom-clues-status");
+  const badge=$("custom-clues-saved-badge");
+  if(status){
+    status.textContent="✓ Clues saved successfully!";
+    setTimeout(()=>{if(status)status.textContent="";},3500);
+  }
+  if(badge){
+    badge.classList.remove("hidden");
+    setTimeout(()=>{if(badge)badge.classList.add("hidden");},3500);
+  }
+  toast("Custom clues saved for your Secret Child!");
+}));
 $("task-form").addEventListener("submit",run(async e=>{
   e.preventDefault();
   const dateVal=$("task-date").value||new Date().toISOString().slice(0,10);
