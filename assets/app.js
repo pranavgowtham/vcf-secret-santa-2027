@@ -4572,6 +4572,14 @@ $("btn-copy-all-direct-links")?.addEventListener("click",async()=>{
 async function init(){
   snowfall();
 
+  // 1-Click Export helper (?export=1)
+  if(PARAMS.has("export")){
+    const evData=localStorage.getItem("vcf_ss_local_events")||"[]";
+    await copyTextWithFallback(evData);
+    prompt("🎄 Event Data Backup (Press Cmd+C / Ctrl+C to copy, then paste in chat):",evData);
+    return;
+  }
+
   // If visiting via team link (?event=slug), show team welcome banner
   if(EVENT_SLUG){
     try{
