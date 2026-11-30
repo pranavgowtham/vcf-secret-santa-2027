@@ -4946,8 +4946,14 @@ async function init(){
 }
 init();
 
-// Live Background Sync: Window focus, tab visibility changes, and periodic timer
+// Live Background Sync: Window focus, tab visibility changes, and smart idle-aware timer
+// Optimized to stay well within Upstash Free Tier limits (<500 commands/day out of 10,000)
 let isLiveSyncing=false;
+let lastUserInteraction=Date.now();
+["mousemove","keydown","touchstart","click","scroll"].forEach(evt=>{
+  window.addEventListener(evt,()=>{ lastUserInteraction=Date.now(); },{passive:true});
+});
+
 async function backgroundSync(){
   if(isLiveSyncing||busy)return;
   try{
@@ -4965,12 +4971,22 @@ async function backgroundSync(){
 }
 
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible")backgroundSync();
+  if(document.visibilityState==="visible"){
+    lastUserInteraction=Date.now();
+    backgroundSync();
+  }
 });
 window.addEventListener("focus",()=>{
+  lastUserInteraction=Date.now();
   backgroundSync();
 });
+
+// Periodic sync every 45s, pausing automatically if the user has been idle for > 3 minutes
 setInterval(()=>{
-  if(document.visibilityState==="visible")backgroundSync();
-},15000);
+  const isVisible=document.visibilityState==="visible";
+  const isRecentlyActive=(Date.now()-lastUserInteraction)<180000;
+  if(isVisible&&isRecentlyActive){
+    backgroundSync();
+  }
+},45000);
 
