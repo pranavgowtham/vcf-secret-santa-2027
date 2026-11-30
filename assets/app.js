@@ -4592,8 +4592,12 @@ async function init(){
     }
   }
 
-  // 1-Click Direct Link Auto-Login (?event=slug&code=1234)
-  const directCode=PARAMS.get("code");
+  // 1-Click Direct Link Auto-Login (?event=slug&code=1234 or &code-1234)
+  let directCode=PARAMS.get("code");
+  if(!directCode){
+    const match=location.search.match(/[?&]code[=-](\d{4})/i);
+    if(match)directCode=match[1];
+  }
   if(EVENT_SLUG&&directCode&&/^[0-9]{4}$/.test(directCode)){
     const codeInput=$("entry-code");
     if(codeInput){
