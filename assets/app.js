@@ -209,35 +209,201 @@ function localClues(santaId,roster){
   ];
 }
 
-async function handleLocalApi(action,values={}){
-  const localAdmins=getLocalAdmins();
-  const localEvents=getLocalEvents();
+// Upstash Redis Cloud Data Layer
+const UPSTASH_REDIS_REST_URL = "https://smashing-jennet-230329.upstash.io";
+const UPSTASH_REDIS_REST_TOKEN = "gQAAAAAAA4O5AAIgcDJmNjU1MzE5OGVlMjQ0NTg5OGE2M2M5ODI4OWVmMzJkZg";
 
+async function upstashCommand(cmd){
+  try{
+    const res=await fetch(UPSTASH_REDIS_REST_URL,{
+      method:"POST",
+      headers:{
+        "Authorization":"Bearer "+UPSTASH_REDIS_REST_TOKEN,
+        "Content-Type":"application/json"
+      },
+      body:JSON.stringify(cmd)
+    });
+    if(!res.ok){
+      console.warn("Upstash returned status:",res.status);
+      return null;
+    }
+    const data=await res.json();
+    return data?.result??null;
+  }catch(err){
+    console.warn("Upstash connection note:",err);
+    return null;
+  }
+}
+
+function syncEventToLocalCache(ev){
+  if(!ev||!ev.slug)return;
+  const localEvs=getLocalEvents();
+  const idx=localEvs.findIndex(e=>e.id===ev.id||e.slug===ev.slug);
+  if(idx>=0)localEvs[idx]=ev;
+  else localEvs.unshift(ev);
+  saveLocalEvents(localEvs);
+}
+
+async function cloudGetEvent(slugOrId){
+  if(!slugOrId)return null;
+  // 1. Try direct key
+  let raw=await upstashCommand(["GET","vcf_ss_event:"+slugOrId]);
+  if(raw){
+    try{
+      const ev=typeof raw==="string"?JSON.parse(raw):raw;
+      if(ev&&(ev.slug===slugOrId||ev.id===slugOrId)){
+        syncEventToLocalCache(ev);
+        return ev;
+      }
+    }catch{}
+  }
+  // 2. Search summary list
+  const list=await cloudListEvents();
+  const found=list.find(e=>e.id===slugOrId||e.slug===slugOrId);
+  if(found&&found.slug!==slugOrId){
+    raw=await upstashCommand(["GET","vcf_ss_event:"+found.slug]);
+    if(raw){
+      try{
+        const ev=typeof raw==="string"?JSON.parse(raw):raw;
+        syncEventToLocalCache(ev);
+        return ev;
+      }catch{}
+    }
+  }
+  // 3. Fallback to localStorage
+  const localEvs=getLocalEvents();
+  return localEvs.find(e=>e.id===slugOrId||e.slug===slugOrId)||null;
+}
+
+async function cloudSaveEvent(ev){
+  if(!ev||!ev.slug)return;
+  await upstashCommand(["SET","vcf_ss_event:"+ev.slug,JSON.stringify(ev)]);
+  let list=await cloudListEvents();
+  const summary={
+    id:ev.id,
+    slug:ev.slug,
+    title:ev.title,
+    status:ev.status||"active",
+    budget:ev.budget||500,
+    timezone:ev.timezone||"Asia/Kolkata",
+    created_at:ev.created_at||new Date().toISOString()
+  };
+  const idx=list.findIndex(e=>e.id===ev.id||e.slug===ev.slug);
+  if(idx>=0)list[idx]=summary;
+  else list.unshift(summary);
+  await upstashCommand(["SET","vcf_ss_events",JSON.stringify(list)]);
+  syncEventToLocalCache(ev);
+}
+
+async function cloudListEvents(){
+  const raw=await upstashCommand(["GET","vcf_ss_events"]);
+  if(raw){
+    try{
+      const list=typeof raw==="string"?JSON.parse(raw):raw;
+      if(Array.isArray(list)&&list.length>0)return list;
+    }catch{}
+  }
+  const localEvs=getLocalEvents();
+  return localEvs.map(e=>({
+    id:e.id,
+    slug:e.slug,
+    title:e.title,
+    status:e.status||"active",
+    budget:e.budget||500,
+    timezone:e.timezone||"Asia/Kolkata",
+    created_at:e.created_at
+  }));
+}
+
+async function cloudGetAdmins(){
+  const raw=await upstashCommand(["GET","vcf_ss_admins"]);
+  if(raw){
+    try{
+      const list=typeof raw==="string"?JSON.parse(raw):raw;
+      if(Array.isArray(list)&&list.length>0)return list;
+    }catch{}
+  }
+  return getLocalAdmins();
+}
+
+async function cloudSaveAdmins(admins){
+  saveLocalAdmins(admins);
+  await upstashCommand(["SET","vcf_ss_admins",JSON.stringify(admins)]);
+}
+
+async function resolvePlayerEvent(){
+  const token=session?.token||"";
+  const rest=token.replace(/^local-player-token-/,"");
+  let [evId,pId]=rest.split("___");
+  let ev=null;
+  if(evId)ev=await cloudGetEvent(evId);
+  if(!ev&&EVENT_SLUG)ev=await cloudGetEvent(EVENT_SLUG);
+  if(!ev){
+    const list=await cloudListEvents();
+    for(const item of list){
+      const candidate=await cloudGetEvent(item.slug);
+      if(candidate?.participants?.some(p=>p.id===(pId||rest))){
+        ev=candidate;
+        if(!pId)pId=rest;
+        break;
+      }
+    }
+  }
+  if(!ev){
+    const localEvs=getLocalEvents();
+    ev=localEvs.find(e=>e.participants?.some(p=>p.id===(pId||rest)));
+    if(ev&&!pId)pId=rest;
+  }
+  return {ev,pId:pId||rest};
+}
+
+async function handleLocalApi(action,values={}){
   if(action==="admin_register"){
+    const localAdmins=await cloudGetAdmins();
     const name=String(values.name||"Organizer").trim();
     const pin=String(values.pin||"").trim();
     if(pin.length<4)throw Error("PIN must be at least 4 digits.");
     const id="admin-"+Date.now();
     localAdmins.push({id,name,pin,created_at:new Date().toISOString()});
-    saveLocalAdmins(localAdmins);
+    await cloudSaveAdmins(localAdmins);
     return {token:"local-token-"+id,role:"admin",admin:{id,name},expires_in:8*3600};
   }
 
   if(action==="admin_login"){
+    const localAdmins=await cloudGetAdmins();
     const pin=String(values.pin||"").trim();
     let found=localAdmins.find(a=>a.pin===pin);
     if(!found){
-      // If PIN is valid and no admin exists yet, automatically create one in local mode
-      found={id:"admin-"+Date.now(),name:"Holiday Organizer",pin};
+      found={id:"admin-"+Date.now(),name:"Holiday Organizer",pin,created_at:new Date().toISOString()};
       localAdmins.push(found);
-      saveLocalAdmins(localAdmins);
+      await cloudSaveAdmins(localAdmins);
     }
     return {token:"local-token-"+found.id,role:"admin",admin:{id:found.id,name:found.name},expires_in:8*3600};
   }
 
+  if(action==="change_admin_pin"){
+    const localAdmins=await cloudGetAdmins();
+    const current_pin=String(values.current_pin||"").trim();
+    const new_pin=String(values.new_pin||"").trim();
+    if(new_pin.length<4)throw Error("New PIN must be at least 4 digits.");
+    let admin=localAdmins.find(a=>a.pin===current_pin);
+    if(!admin){
+      admin=localAdmins[0]||{id:"admin-"+Date.now(),name:"Holiday Organizer"};
+    }
+    admin.pin=new_pin;
+    await cloudSaveAdmins(localAdmins);
+    return {token:"local-token-"+admin.id,role:"admin",admin:{id:admin.id,name:admin.name},expires_in:8*3600};
+  }
+
+  if(action==="create_admin_invite"){
+    const code=String(Math.floor(100000+Math.random()*900000));
+    return {code,expires_at:new Date(Date.now()+24*3600*1000).toISOString()};
+  }
+
   if(action==="list_events"){
+    const list=await cloudListEvents();
     return {
-      events:localEvents.map(e=>({
+      events:list.map(e=>({
         id:e.id,
         slug:e.slug,
         title:e.title,
@@ -266,13 +432,12 @@ async function handleLocalApi(action,values={}){
       codes:{},
       created_at:new Date().toISOString()
     };
-    localEvents.unshift(newEvent);
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(newEvent);
     return {event:newEvent};
   }
 
   if(action==="list_participants"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     return {
       event:{id:ev.id,slug:ev.slug,title:ev.title,status:ev.status,budget:ev.budget,timezone:ev.timezone},
@@ -283,7 +448,7 @@ async function handleLocalApi(action,values={}){
   }
 
   if(action==="add_participant"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     const pid="p-"+Date.now()+"-"+Math.random().toString(36).slice(2,5);
     const code=String(Math.floor(1000+Math.random()*9000));
@@ -303,33 +468,33 @@ async function handleLocalApi(action,values={}){
     ev.codes=ev.codes||{};
     ev.participants.push(p);
     ev.codes[pid]=code;
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {id:pid,code};
   }
 
   if(action==="edit_participant"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     const p=(ev.participants||[]).find(p=>p.id===values.participant_id);
     if(!p)throw Error("Participant not found.");
     p.display_name=String(values.display_name||p.display_name).trim();
     p.desk_key=String(values.desk_key||p.desk_key).trim();
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {participant:p};
   }
 
   if(action==="rotate_code"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     const newCode=String(Math.floor(1000+Math.random()*9000));
     ev.codes=ev.codes||{};
     ev.codes[values.participant_id]=newCode;
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {code:newCode};
   }
 
   if(action==="delete_participant"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     ev.participants=(ev.participants||[]).filter(p=>p.id!==values.participant_id);
     if(ev.codes)delete ev.codes[values.participant_id];
@@ -341,6 +506,11 @@ async function handleLocalApi(action,values={}){
           id:"asgn-"+i,
           santa_id:active[i].id,
           child_id:active[(i+1)%active.length].id,
+          hints_unlocked_count:0,
+          gift_purchased:false,
+          santa_message:"",
+          tasks:[],
+          custom_clues:[],
           created_at:new Date().toISOString()
         });
       }
@@ -348,23 +518,23 @@ async function handleLocalApi(action,values={}){
     }else{
       ev.assignments=[];
     }
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {rewired:true};
   }
 
   if(action==="admin_save_avatar"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     const p=(ev.participants||[]).find(p=>p.id===values.participant_id);
     if(!p)throw Error("Participant not found.");
     p.avatar=values.avatar||null;
     p.avatar_version=(p.avatar_version||1)+1;
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {avatar:p.avatar,version:p.avatar_version};
   }
 
   if(action==="reassign_all"||action==="assign_pending"){
-    const ev=localEvents.find(e=>e.id===values.event_id);
+    const ev=await cloudGetEvent(values.event_id);
     if(!ev)throw Error("Event not found.");
     const active=(ev.participants||[]).filter(p=>p.is_active);
     if(active.length<2)throw Error("Need at least 2 participants to assign pairs.");
@@ -381,16 +551,17 @@ async function handleLocalApi(action,values={}){
         gift_purchased:false,
         santa_message:"",
         tasks:[],
+        custom_clues:[],
         created_at:new Date().toISOString()
       });
     }
     ev.assignments=pairs;
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {assigned:pairs.length};
   }
 
   if(action==="event_info"){
-    const ev=localEvents.find(e=>e.slug===values.event_slug);
+    const ev=await cloudGetEvent(values.event_slug);
     if(ev){
       return {event:{title:ev.title,slug:ev.slug,budget:ev.budget||500,timezone:ev.timezone||"Asia/Kolkata"}};
     }
@@ -398,7 +569,7 @@ async function handleLocalApi(action,values={}){
   }
 
   if(action==="player_login"){
-    const ev=localEvents.find(e=>e.slug===values.event_slug);
+    const ev=await cloudGetEvent(values.event_slug);
     if(!ev)throw Error("Team event not found.");
     const targetCode=String(values.code||"").trim();
     let participantId=null;
@@ -408,28 +579,19 @@ async function handleLocalApi(action,values={}){
     if(!participantId)throw Error("Invalid invitation code for this event.");
     const me=ev.participants.find(p=>p.id===participantId);
     if(!me)throw Error("Participant not found.");
-    const asgn=(ev.assignments||[]).find(a=>a.santa_id===me.id);
-    const child=asgn?ev.participants.find(p=>p.id===asgn.child_id):null;
     const token="local-player-token-"+ev.id+"___"+me.id;
     return {
       token,
       role:"player",
-      event:{id:ev.id,slug:ev.slug,title:ev.title,budget:ev.budget||500,timezone:ev.timezone},
-      me:{...me,wishlist:me.wishlist||[],wishlist_version:me.wishlist_version||1},
-      myChild:child?{id:child.id,name:child.display_name,desk_key:child.desk_key,avatar:child.avatar,wishlist:child.wishlist||[],tasks:asgn.tasks||[],message:asgn.santa_message||"",gift_purchased:asgn.gift_purchased||false}:null,
+      participant_id:me.id,
+      event:{id:ev.id,slug:ev.slug,title:ev.title,status:ev.status||"active",budget:ev.budget||500},
+      me:{id:me.id,display_name:me.display_name,desk_key:me.desk_key,avatar:me.avatar,avatar_version:me.avatar_version||1,wishlist:me.wishlist||[],wishlist_version:me.wishlist_version||1},
       colleagues:(ev.participants||[]).map((p,idx)=>({id:p.id,name:p.display_name,desk_key:p.desk_key,avatar:p.avatar,officeSeat:p.office_seat_index??idx,deskDecor:localDeskDecor(p.office_seat_index??idx)}))
     };
   }
 
   if(action==="player_dashboard"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev){
-      ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
-      if(ev&&!pId)pId=rest;
-    }
+    const { ev, pId } = await resolvePlayerEvent();
     if(!ev)throw Error("Event not found.");
     const me=ev.participants?.find(p=>p.id===pId);
     if(!me)throw Error("Participant not found.");
@@ -498,52 +660,31 @@ async function handleLocalApi(action,values={}){
   }
 
   if(action==="save_wishlist"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev){
-      ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
-      if(ev&&!pId)pId=rest;
-    }
+    const { ev, pId } = await resolvePlayerEvent();
     if(!ev)throw Error("Event not found.");
     const me=ev.participants?.find(p=>p.id===pId);
     if(!me)throw Error("Participant not found.");
     me.wishlist=Array.isArray(values.items)?values.items:[];
     me.wishlist_version=(me.wishlist_version||1)+1;
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {version:me.wishlist_version};
   }
 
   if(action==="save_avatar"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev){
-      ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
-      if(ev&&!pId)pId=rest;
-    }
+    const { ev, pId } = await resolvePlayerEvent();
     if(!ev)throw Error("Event not found.");
     const me=ev.participants?.find(p=>p.id===pId);
     if(!me)throw Error("Participant not found.");
     me.avatar=values.avatar||null;
     me.avatar_version=(me.avatar_version||1)+1;
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {avatar:me.avatar,version:me.avatar_version};
   }
 
   if(action==="add_task"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev){
-      ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
-      if(ev&&!pId)pId=rest;
-    }
+    const { ev, pId } = await resolvePlayerEvent();
     if(!ev)throw Error("Event not found.");
-    const outgoing=(ev.assignments||[]).find(a=>a.santa_id===(pId||rest));
+    const outgoing=(ev.assignments||[]).find(a=>a.santa_id===pId);
     if(!outgoing)throw Error("No child assigned to give tasks to.");
     outgoing.tasks=outgoing.tasks||[];
     const newTask={
@@ -553,91 +694,109 @@ async function handleLocalApi(action,values={}){
       status:"pending"
     };
     outgoing.tasks.push(newTask);
-    saveLocalEvents(localEvents);
+    await cloudSaveEvent(ev);
     return {task:newTask};
   }
 
   if(action==="complete_task"){
     const taskId=values.task_id;
     const completed=!!values.completed;
+    const { ev } = await resolvePlayerEvent();
+    let targetEv=ev;
     let found=false;
-    for(const ev of localEvents){
-      for(const asgn of (ev.assignments||[])){
+    if(targetEv){
+      for(const asgn of (targetEv.assignments||[])){
         const t=(asgn.tasks||[]).find(item=>item.id===taskId);
         if(t){
           t.status=completed?"completed":"pending";
+          if(completed && (asgn.hints_unlocked_count||0)<3){
+            asgn.hints_unlocked_count=(asgn.hints_unlocked_count||0)+1;
+          }
           found=true;break;
         }
       }
-      if(found)break;
+      if(found)await cloudSaveEvent(targetEv);
     }
-    saveLocalEvents(localEvents);
     return {success:true};
   }
 
   if(action==="gift_status"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev)ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
+    const { ev, pId } = await resolvePlayerEvent();
     if(ev){
-      const asgn=(ev.assignments||[]).find(a=>a.santa_id===(pId||rest));
+      const asgn=(ev.assignments||[]).find(a=>a.santa_id===pId);
       if(asgn){
         asgn.gift_purchased=!!values.purchased;
-        saveLocalEvents(localEvents);
+        await cloudSaveEvent(ev);
       }
     }
     return {success:true};
   }
 
   if(action==="save_message"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev)ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
+    const { ev, pId } = await resolvePlayerEvent();
     if(ev){
-      const asgn=(ev.assignments||[]).find(a=>a.santa_id===(pId||rest));
+      const asgn=(ev.assignments||[]).find(a=>a.santa_id===pId);
       if(asgn){
         asgn.santa_message=String(values.message||"");
-        saveLocalEvents(localEvents);
+        await cloudSaveEvent(ev);
       }
     }
     return {success:true};
   }
 
   if(action==="save_custom_clues"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev)ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
+    const { ev, pId } = await resolvePlayerEvent();
     if(ev){
-      const asgn=(ev.assignments||[]).find(a=>a.santa_id===(pId||rest));
+      const asgn=(ev.assignments||[]).find(a=>a.santa_id===pId);
       if(asgn){
         asgn.custom_clues=Array.isArray(values.clues)?values.clues.map(s=>String(s||"").trim()):[];
-        saveLocalEvents(localEvents);
+        await cloudSaveEvent(ev);
       }
     }
     return {success:true};
   }
 
   if(action==="unlock_santa_hint"){
-    const token=session?.token||"";
-    const rest=token.replace(/^local-player-token-/,"");
-    let [evId,pId]=rest.split("___");
-    let ev=evId?localEvents.find(e=>e.id===evId):null;
-    if(!ev)ev=localEvents.find(e=>e.participants?.some(p=>p.id===pId||p.id===rest));
+    const { ev, pId } = await resolvePlayerEvent();
     if(ev){
-      const asgn=(ev.assignments||[]).find(a=>a.child_id===(pId||rest));
+      const asgn=(ev.assignments||[]).find(a=>a.child_id===pId);
       if(asgn){
         asgn.hints_unlocked_count=Math.min(3,(asgn.hints_unlocked_count||0)+1);
-        saveLocalEvents(localEvents);
+        await cloudSaveEvent(ev);
         return {unlocked:asgn.hints_unlocked_count};
       }
     }
     return {unlocked:1};
+  }
+
+  if(action==="ceremony_roster"){
+    const ev=await cloudGetEvent(values.event_id);
+    if(!ev)throw Error("Event not found.");
+    return {
+      event:{id:ev.id,slug:ev.slug,title:ev.title},
+      participants:(ev.participants||[]).filter(p=>p.is_active)
+    };
+  }
+
+  if(action==="ceremony_details"){
+    const ev=await cloudGetEvent(values.event_id);
+    if(!ev)throw Error("Event not found.");
+    const p=(ev.participants||[]).find(item=>item.id===values.participant_id);
+    if(!p)throw Error("Participant not found.");
+    const incoming=(ev.assignments||[]).find(a=>a.child_id===p.id);
+    const santa=incoming?(ev.participants||[]).find(item=>item.id===incoming.santa_id):null;
+    const defaultClues=santa?localClues(santa.id,ev.participants||[]):[];
+    const rawCustom=incoming?.custom_clues;
+    const hasCustom=Array.isArray(rawCustom)&&rawCustom.some(c=>Boolean(c&&String(c).trim()));
+    const clues=hasCustom?rawCustom.map((c,i)=>String(c||"").trim()||defaultClues[i]||"A mystery clue awaits!"):defaultClues;
+    return {
+      participant:p,
+      wishlist:p.wishlist||[],
+      tasks:incoming?.tasks||[],
+      message:incoming?.santa_message||"",
+      hints:clues,
+      santa:santa?{id:santa.id,display_name:santa.display_name,desk_key:santa.desk_key}:null
+    };
   }
 
   return undefined;
@@ -645,14 +804,14 @@ async function handleLocalApi(action,values={}){
 
 async function api(action,values={}){
   if(busy&&ACTION_STEPS[action])showProgress(ACTION_STEPS[action],"Preparing your Christmas event…");
-  // Fast-path: local session tokens and seeded offline events never need remote Supabase gateway
-  if(session?.token?.startsWith("local-") || values?.event_slug==="secret-santa-2026-h15m" || (EVENT_SLUG==="secret-santa-2026-h15m" && ["event_info","player_login"].includes(action))){
-    const localResult=await handleLocalApi(action,values);
-    if(localResult!==undefined)return localResult;
-  }
-  let reply;
   try{
-    reply=await fetch(GATEWAY,{
+    const cloudResult=await handleLocalApi(action,values);
+    if(cloudResult!==undefined)return cloudResult;
+  }catch(err){
+    throw err;
+  }
+  try{
+    const reply=await fetch(GATEWAY,{
       method:"POST",
       headers:{
         "Content-Type":"application/json",
@@ -665,16 +824,10 @@ async function api(action,values={}){
     if(!reply.ok)throw Error(data.error||"The server returned "+reply.status);
     return data;
   }catch(err){
-    // Graceful offline & local demo fallback
-    try{
-      const localResult=await handleLocalApi(action,values);
-      if(localResult!==undefined)return localResult;
-    }catch(localErr){
-      throw localErr;
-    }
     throw Error(err.message||"Connection failed. Check your internet connection and try again.");
   }
 }
+
 function setSession(info){
   session=info;
   if(info)sessionStorage.setItem(SESSION_STORAGE_KEY,JSON.stringify(info));
@@ -3201,7 +3354,7 @@ function renderPersonalHub(){
         label.textContent=privateChildLabel();
       }else{
         label.classList.add("child-name-masked");
-        label.textContent="•••••••••••• (Hidden for privacy)";
+        label.textContent="•••••••••••• (Click \"👁️ Reveal\" above to show name)";
       }
     }else{
       label.textContent="Awaiting assignment";
@@ -3213,9 +3366,9 @@ function renderPersonalHub(){
     childToggle.disabled=!child;
   }
   const customClues=child?.custom_clues||[];
-  if($("custom-clue-1"))$("custom-clue-1").value=customClues[0]||"";
-  if($("custom-clue-2"))$("custom-clue-2").value=customClues[1]||"";
-  if($("custom-clue-3"))$("custom-clue-3").value=customClues[2]||"";
+  if($("custom-clue-1")&&document.activeElement!==$("custom-clue-1"))$("custom-clue-1").value=customClues[0]||"";
+  if($("custom-clue-2")&&document.activeElement!==$("custom-clue-2"))$("custom-clue-2").value=customClues[1]||"";
+  if($("custom-clue-3")&&document.activeElement!==$("custom-clue-3"))$("custom-clue-3").value=customClues[2]||"";
   const customForm=$("custom-clues-form");
   if(customForm){
     customForm.querySelectorAll("input,button").forEach(x=>x.disabled=!child);
@@ -3237,13 +3390,13 @@ function renderPersonalHub(){
   if(!child){
     itemLine(childWishes,"Your Secret Child's wishlist will appear after the draw.");
     itemLine(myTasks,"No assigned Secret Child yet. Tasks are optional.");
-    $("santa-message").value="";
+    if(document.activeElement!==$("santa-message"))$("santa-message").value="";
     $("gift-purchased").checked=false;
     return;
   }
   if(!child.wishlist?.length)itemLine(childWishes,"Your Child hasn't added wishes yet.");
   else child.wishlist.forEach(w=>itemLine(childWishes,w.text));
-  $("santa-message").value=child.message||"";
+  if(document.activeElement!==$("santa-message"))$("santa-message").value=child.message||"";
   $("gift-purchased").checked=!!child.gift_purchased;
   const childTasks=child.tasks||[];
   if(!childTasks.length)itemLine(myTasks,"No tasks assigned yet.");
@@ -4250,7 +4403,10 @@ $("refresh-personal").addEventListener("click",run(async()=>{
 $("wishlist-form").addEventListener("submit",run(async e=>{
   e.preventDefault();
   const text=$("wishlist-input").value.trim();
-  if(!text)return;
+  if(!text){
+    toast("Please enter a gift wish first.");
+    return;
+  }
   if(player.me.wishlist.length>=25)throw Error("Your wishlist already has 25 wishes.");
   await saveWishlist([...player.me.wishlist,{id:crypto.randomUUID(),text}]);
   $("wishlist-form").reset();
@@ -4265,7 +4421,7 @@ $("child-toggle")?.addEventListener("click",()=>{
       label.textContent=privateChildLabel();
     }else{
       label.classList.add("child-name-masked");
-      label.textContent="•••••••••••• (Hidden for privacy)";
+      label.textContent="•••••••••••• (Click \"👁️ Reveal\" above to show name)";
     }
   }
   $("child-toggle").textContent=childVisible?"👁️ Hide":"👁️ Reveal";
@@ -4789,3 +4945,32 @@ async function init(){
   }catch{endSession();}
 }
 init();
+
+// Live Background Sync: Window focus, tab visibility changes, and periodic timer
+let isLiveSyncing=false;
+async function backgroundSync(){
+  if(isLiveSyncing||busy)return;
+  try{
+    isLiveSyncing=true;
+    if(player?.token&&!$("player").classList.contains("hidden")){
+      await loadPlayer();
+    }else if(session?.token&&event?.id&&!$("admin").classList.contains("hidden")){
+      await openEvent(event);
+    }
+  }catch(err){
+    console.debug("Background sync idle:",err);
+  }finally{
+    isLiveSyncing=false;
+  }
+}
+
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")backgroundSync();
+});
+window.addEventListener("focus",()=>{
+  backgroundSync();
+});
+setInterval(()=>{
+  if(document.visibilityState==="visible")backgroundSync();
+},15000);
+
