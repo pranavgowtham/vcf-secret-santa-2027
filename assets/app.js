@@ -3,6 +3,7 @@
 import {createVisualAvatarEditor} from "./game/avatar-editor.js?v=face-refine-v4-studio-qa-v1";
 import {createChristmasMusic, playFestiveChime} from "./game/christmas-music.js?v=jingle-bells-v1";
 import {SKIN_COLORS,HAIR_COLORS,OUTFIT_COLORS} from "./game/palette.js?v=custom-v1";
+import {SEEDED_EVENTS} from "./events-data.js?v=v1";
 const GATEWAY="https://fwrievuhudjkeffmszqf.supabase.co/functions/v1/ss-gateway";
 const PUBLIC_KEY="sb_publishable_SJo2kgXdHNFZI65iAvQmxw_q56zuVLO";
 const PARAMS=new URLSearchParams(location.search);
@@ -145,7 +146,22 @@ function saveLocalAdmins(admins){
   try{localStorage.setItem("vcf_ss_local_admins",JSON.stringify(admins));}catch{}
 }
 function getLocalEvents(){
-  try{return JSON.parse(localStorage.getItem("vcf_ss_local_events")||"[]");}catch{return [];}
+  let evs=[];
+  try{evs=JSON.parse(localStorage.getItem("vcf_ss_local_events")||"[]");}catch{evs=[];}
+  if(!Array.isArray(evs))evs=[];
+  if(typeof SEEDED_EVENTS!=="undefined"&&Array.isArray(SEEDED_EVENTS)){
+    for(const seed of SEEDED_EVENTS){
+      const idx=evs.findIndex(e=>e.id===seed.id||e.slug===seed.slug);
+      if(idx===-1){
+        evs.push(JSON.parse(JSON.stringify(seed)));
+      }else{
+        if(!evs[idx].codes||!Object.keys(evs[idx].codes).length)evs[idx].codes={...seed.codes};
+        if(!evs[idx].assignments||!evs[idx].assignments.length)evs[idx].assignments=JSON.parse(JSON.stringify(seed.assignments));
+        if(!evs[idx].participants||!evs[idx].participants.length)evs[idx].participants=JSON.parse(JSON.stringify(seed.participants));
+      }
+    }
+  }
+  return evs;
 }
 function saveLocalEvents(evs){
   try{localStorage.setItem("vcf_ss_local_events",JSON.stringify(evs));}catch{}
@@ -605,8 +621,8 @@ async function handleLocalApi(action,values={}){
 
 async function api(action,values={}){
   if(busy&&ACTION_STEPS[action])showProgress(ACTION_STEPS[action],"Preparing your Christmas event…");
-  // Fast-path: local session tokens never exist on remote Supabase gateway
-  if(session?.token?.startsWith("local-")){
+  // Fast-path: local session tokens and seeded offline events never need remote Supabase gateway
+  if(session?.token?.startsWith("local-") || values?.event_slug==="secret-santa-2026-h15m" || (EVENT_SLUG==="secret-santa-2026-h15m" && ["event_info","player_login"].includes(action))){
     const localResult=await handleLocalApi(action,values);
     if(localResult!==undefined)return localResult;
   }
