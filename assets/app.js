@@ -4574,9 +4574,73 @@ async function init(){
 
   // 1-Click Export helper (?export=1)
   if(PARAMS.has("export")){
-    const evData=localStorage.getItem("vcf_ss_local_events")||"[]";
-    await copyTextWithFallback(evData);
-    prompt("🎄 Event Data Backup (Press Cmd+C / Ctrl+C to copy, then paste in chat):",evData);
+    const rawData=localStorage.getItem("vcf_ss_local_events")||"[]";
+    let formattedData=rawData;
+    let eventObj=null;
+    try{
+      const parsed=JSON.parse(rawData);
+      eventObj=Array.isArray(parsed)?parsed[0]:parsed;
+      formattedData=JSON.stringify(parsed,null,2);
+    }catch{}
+
+    // Auto-trigger file download of the JSON
+    try{
+      const blob=new Blob([formattedData],{type:"application/json"});
+      const dlUrl=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=dlUrl;a.download="secret-santa-2026-h15m.json";
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+    }catch{}
+
+    // Render high-contrast modal on screen with participant list and textarea
+    const overlay=document.createElement("div");
+    overlay.style.cssText="position:fixed;inset:0;background:rgba(10,20,15,0.96);z-index:999999;color:#fff;padding:24px;overflow-y:auto;font-family:system-ui,sans-serif;";
+    
+    let partsHtml="";
+    if(eventObj?.participants){
+      partsHtml="<h3 style='color:#ffd580;margin:16px 0 8px;'>🎄 Registered Team Members ("+eventObj.participants.length+")</h3><ol style='line-height:1.8;font-size:15px;background:#162c22;padding:16px 32px;border-radius:10px;border:1px solid #3d6e52;'>";
+      for(const p of eventObj.participants){
+        const code=(eventObj.codes||{})[p.id]||"";
+        partsHtml+=`<li><strong>${p.display_name}</strong> (${p.desk_key||"Desk"}) · Code: <code style="background:#28523b;color:#ffd580;padding:2px 6px;border-radius:4px;">${code}</code></li>`;
+      }
+      partsHtml+="</ol>";
+    }
+
+    overlay.innerHTML=`
+      <div style="max-width:750px;margin:0 auto;">
+        <h2 style="color:#fce4a6;margin-top:0;">📦 Secret Santa Event Data Exporter</h2>
+        <p style="color:#d5e8d9;font-size:15px;">A backup file (<code>secret-santa-2026-h15m.json</code>) has been automatically downloaded to your computer.</p>
+        <div style="display:flex;gap:12px;margin:16px 0;flex-wrap:wrap;">
+          <button id="btn-dl-export" style="background:#28804e;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:bold;cursor:pointer;">📥 Download JSON File Again</button>
+          <button id="btn-copy-export" style="background:#8b2635;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:bold;cursor:pointer;">📋 Copy Formatted JSON</button>
+        </div>
+        ${partsHtml}
+        <h3 style="color:#ffd580;margin:20px 0 8px;">Raw Backup JSON:</h3>
+        <textarea id="export-textarea" style="width:100%;height:220px;background:#0d1813;color:#a9e5bb;border:1px solid #3d6e52;border-radius:8px;padding:12px;font-family:monospace;font-size:12px;box-sizing:border-box;">${formattedData.replace(/</g,"&lt;")}</textarea>
+        <div style="margin-top:20px;">
+          <a href="./?event=secret-santa-2026-h15m" style="color:#9ad4b0;text-decoration:underline;">← Return to Christmas Office</a>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById("btn-dl-export")?.addEventListener("click",()=>{
+      const blob=new Blob([formattedData],{type:"application/json"});
+      const dlUrl=URL.createObjectURL(blob);
+      const a=document.createElement("a");
+      a.href=dlUrl;a.download="secret-santa-2026-h15m.json";
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+    });
+
+    document.getElementById("btn-copy-export")?.addEventListener("click",async()=>{
+      const ta=document.getElementById("export-textarea");
+      if(ta){
+        ta.select();
+        await copyTextWithFallback(ta.value);
+        alert("Copied to clipboard!");
+      }
+    });
+
     return;
   }
 
